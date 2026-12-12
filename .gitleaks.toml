@@ -1,0 +1,9 @@
+# gitleaks config — extends the default ruleset. Runs in CI on every push and PR.
+title = "Disclosure Ark gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Documentation placeholders"
+paths = ['''docs/SPEC\.md''', '''LICENSE''']

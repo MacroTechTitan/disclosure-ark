@@ -1,0 +1,44 @@
+# Secrets — never in the repo (SPEC §0)
+.env
+.env*
+!.env.example
+keys/
+*.age
+*.key
+*.pem
+*.p12
+signing_keys.json
+
+# Supabase local state
+supabase/.temp/
+supabase/.branches/
+supabase/functions/.env
+
+# Node / Next
+node_modules/
+.next/
+out/
+dist/
+build/
+*.tsbuildinfo
+next-env.d.ts
+.turbo/
+coverage/
+
+# Playwright / Lighthouse outputs (screenshots kept under docs/screenshots)
+apps/web/test-results/
+apps/web/playwright-report/
+apps/web/blob-report/
+.lighthouseci/
+lighthouse-*.json
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
