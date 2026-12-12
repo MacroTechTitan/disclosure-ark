@@ -1,0 +1,3 @@
+-- Local development seed. Intentionally empty: Phase 1 acceptance is a member who registers,
+-- passes (stubbed) KYC and sees an empty reading room.
+-- Reference data (taxonomy) lives in migrations because production needs it too.
