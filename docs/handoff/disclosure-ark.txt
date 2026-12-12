@@ -1,0 +1,155 @@
+DISCLOSURE ARK: HANDOFF (Phases 1 and 2, SPEC §13)
+Date: 2026-12-12
+Repo (intended): MacroTechTitan/disclosure-ark, public, AGPL-3.0-only
+Branch: main (4 commits: 8033a1b, b864c31, 7b99467, d602b10)
+Source of truth: docs/SPEC.md
+
+======================================================================
+0. BLOCKER: THE REPO IS NOT ON GITHUB YET
+======================================================================
+The cloud session that built this could not create or push to GitHub.
+ - The `gh` token was rejected (`gh repo create` returned 403).
+ - Attaching MacroTechTitan/disclosure-ark for push answered "not found / no access".
+Everything is committed locally on `main` in the session container. A git bundle
+of the full history was produced alongside this file (see the session's final
+message for its path).
+
+To publish, on a machine logged in as the MacroTechTitan org owner:
+  1. Create the repo EMPTY, with no README and no licence, because LICENSE is already
+     committed:
+       gh repo create MacroTechTitan/disclosure-ark --public \
+         --description "Disclosure Ark: private, open-source research archive operated by ISILP. Built by Macro Tech Titan, powered by Maximus OSI."
+  2. Then either:
+       a) clone from the bundle and push:
+            git clone disclosure-ark.bundle disclosure-ark && cd disclosure-ark
+            git remote set-url origin https://github.com/MacroTechTitan/disclosure-ark.git
+            git push -u origin main
+       b) or connect GitHub at https://claude.ai/connect-github, install the Claude GitHub App
+          on the repo, and ask a Claude session to push.
+  3. Gitleaks runs in CI on every push (.github/workflows/gitleaks.yml). History was
+     scanned locally before every commit: no leaks.
+
+======================================================================
+1. WHAT IS BUILT
+======================================================================
+Monorepo (pnpm workspaces):
+  apps/web       Next.js 16 App Router, TS, Tailwind 4, shadcn/ui primitives
+  apps/worker    Skeleton of the 8 ingest stages (SPEC §4); Phase 3 fills it in
+  packages/core  canonical JSON, hash chain, Ark IDs, citations (§6), Didit
+                 webhook HMAC verify and parse, role and session strength helpers
+
+Phase 1
+ - Migrations (supabase/migrations, 6 files): every §3 table plus ark_sequences.
+   - Enums, ltree folder paths, and a 40-term taxonomy seed.
+ - RLS for the §2 roles, enabled AND forced on every table.
+ - No DELETE or TRUNCATE grant for any role, service_role included. BEFORE DELETE and
+   TRUNCATE triggers refuse deletes even for the table owner.
+   - Removal is always a soft flag: hidden_reason, removed_at, account status.
+ - Role helpers live in schema `app`:
+   - researcher needs a strong session (aal2, or a passkey, webauthn or totp amr).
+   - curator, admin and keyholder need a passkey.
+ - access_log and audit_log:
+   - Insert-only through SECURITY DEFINER functions (log_access, app.write_audit),
+     with no direct writes.
+   - Hash-chained: row_hash = sha256(prev_hash || canonical_json(payload)). Genesis is
+     32 zero bytes. An advisory lock serialises appends.
+   - Update and delete triggers refuse changes.
+   - verify_*_chain() report the first bad row.
+   - packages/core mirrors the hashing byte for byte. A test checks it against Postgres.
+ - Audited automatically: role changes (a reason is required; keyholder-only for
+   curator/admin/keyholder; no self-change), KYC results, account status, record
+   commit and record visibility.
+ - Auth: passkey sign-up and sign-in, plus password with a TOTP step-up.
+   - /account/security lists and adds passkeys and enrols TOTP.
+ - KYC: /verify → Didit session. In KYC_MODE=stub, a local page POSTs a signed,
+   Didit-shaped webhook to /api/kyc/didit/webhook, so the stub uses the real code path.
+   - The webhook checks the HMAC-SHA256 X-Signature and a 300 s X-Timestamp window,
+     then calls kyc_apply_result.
+   - Stub mode is refused when VERCEL_ENV=production.
+ - The §0 footer is verbatim on every page. A test checks 31 routes.
+ - Page shells: /policies/1–12 and /guide/1–10, rendered from apps/web/content/*.md
+   (placeholder text). Out-of-range numbers return 404.
+ - Nonce CSP (strict-dynamic), HSTS and the other security headers come from proxy.ts
+   and next.config.ts. The service key is server-only (lib/supabase/admin.ts imports
+   'server-only').
+
+Phase 2 (homepage, SPEC §10)
+ - WebGL constellation hero (three.js, one star per record, 12 subject clusters,
+   scroll-driven).
+   - A static seeded SVG starfield gives first paint, the reduced-motion version and
+     the no-WebGL fallback.
+   - three.js loads lazily after load and idle.
+   - It adapts to the device: 30 fps cap, pixel ratio steps down when frames run slow,
+     then the drift freezes and the sky redraws only on scroll.
+ - Live counters with mocked data (STATS_MODE=mock; `live` reads the public_stats RPC).
+ - Scroll sections:
+   - What it is.
+   - Preservation ("Even we can't delete it." with an animated pipeline).
+   - Featured collections (mocked).
+   - How to cite: types out the exact §6 citation, with copy buttons.
+   - Support, then the footer.
+ - Screenshots: docs/screenshots/home-{desktop,mobile}-{hero,clusters,full}.png
+
+======================================================================
+2. RESULTS (all local)
+======================================================================
+ - pgTAP: 2 files, 91 tests, all pass. A deliberate mutation was caught.
+ - packages/core vitest: 13/13 with DATABASE_URL set (incl. SQL parity); 11 + 2 skipped without it.
+ - apps/worker node:test: pass.
+ - ESLint, tsc: clean across the workspace. next build: success.
+ - Playwright: 48/48 pass (desktop 1440x900 @2x, Pixel 7). Covers:
+     register → passkey (virtual authenticator) → KYC stub approve → empty reading
+     room → sign out → passkey sign-in; declined KYC; TOTP enrol + step-up;
+     webhook rejects unsigned and mis-signed deliveries; footer on 31 routes; CSP header;
+     homepage sections; the citation equals fullCitation(); WebGL readiness; reduced motion.
+ - Lighthouse mobile (13.8, default throttling, headless Chromium with SwiftShader
+   software GL), three good runs:
+     Performance 93 / 94 / 97, Accessibility 100, Best practices 100, SEO 100.
+     LCP ~0.9 s, CLS 0, TBT 197–306 ms.
+   The fourth run hit a Lighthouse NO_NAVSTART harness error, which is unrelated to
+   the page. Before the adaptive-render change, performance was 74–77 (TBT ~1.1–1.5 s).
+   SwiftShader renders on the CPU, so real phones with a GPU should do at least as well.
+   Re-measure on the Vercel preview once it exists.
+
+======================================================================
+3. HOW "LOCAL SUPABASE" WAS RUN (READ THIS)
+======================================================================
+`supabase start` could not pull images in the build container (registry rate
+limits and blocked hosts). The same migrations were therefore run against a native
+stack:
+ - Postgres 16 with Supabase's role and init scripts, pgvector and pgTAP.
+ - The GoTrue v2.199 and PostgREST v16 release binaries.
+ - A small proxy standing in for Kong.
+Nothing from that scaffolding is in the repo. On a normal machine, use:
+  pnpm db:start   (supabase/config.jsonc: passkeys on, WebAuthn rp_id localhost,
+                   TOTP + WebAuthn MFA on, min password 12)
+Caveats to confirm on first real `supabase start`:
+ - The CLI runs Postgres 17 and local testing used 16. The migrations avoid
+   16/17 differences, but run `pnpm test:db` once.
+ - The CI e2e job reads keys from `supabase status -o json` as ANON_KEY/SERVICE_ROLE_KEY,
+   falling back to PUBLISHABLE_KEY/SECRET_KEY. Check the names on the first CI run.
+ - ci.yml has not run on GitHub yet, because the repo does not exist.
+
+======================================================================
+4. STUBS AND OPEN ITEMS
+======================================================================
+ - Didit: the field names were written from public documentation and need
+   confirming against ISILP's Didit workflow before go-live:
+   - session create: POST /v2/session/ with workflow_id, vendor_data = user uuid, callback.
+   - webhook: X-Signature = hex HMAC-SHA256 of the raw body; X-Timestamp.
+   - status values Approved / Declined / In Review / Abandoned / Expired.
+   - country from decision.id_verification.issuing_state or nationality.
+   Needed env: DIDIT_API_KEY, DIDIT_WORKFLOW_ID, DIDIT_WEBHOOK_SECRET (all ISILP accounts).
+ - Policy and guide text is placeholder (status: placeholder / draft) until ISILP supplies it.
+ - Counters and featured collections are mocked (labelled "Preview figures").
+ - The Bitcoin anchor value on the homepage is mock data (block 976,214).
+ - The WebAuthn rp_id and origins in supabase/config.jsonc are localhost only. Set the
+   production domain in the hosted project.
+ - Cloud accounts (Supabase, Vercel, Didit, R2/B2, etc.) still need to be opened in
+   ISILP's name and billed to ISILP (SPEC §0). No MTT infrastructure or keys are shared.
+
+======================================================================
+5. NEXT (SPEC §13)
+======================================================================
+Phase 3: ingest worker (8 stages), uploads, the reading room, folders and collections.
+After that: curator queue, anchoring, the lifeboat export, and the public collection pages.
