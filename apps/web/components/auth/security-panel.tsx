@@ -11,6 +11,12 @@ import { Label } from '@/components/ui/label';
 
 type Totp = { id: string; status: string; friendly_name?: string };
 
+async function loadFactors() {
+  const supabase = createClient();
+  const [pk, f] = await Promise.all([supabase.auth.passkey.list(), supabase.auth.mfa.listFactors()]);
+  return { passkeys: pk.data ?? [], totps: (f.data?.totp ?? []) as Totp[] };
+}
+
 export function SecurityPanel() {
   const router = useRouter();
   const [passkeys, setPasskeys] = useState<PasskeyListItem[]>([]);
@@ -21,15 +27,22 @@ export function SecurityPanel() {
   const [busy, setBusy] = useState(false);
 
   const refresh = useCallback(async () => {
-    const supabase = createClient();
-    const [pk, f] = await Promise.all([supabase.auth.passkey.list(), supabase.auth.mfa.listFactors()]);
-    setPasskeys(pk.data ?? []);
-    setTotps((f.data?.totp ?? []) as Totp[]);
+    const { passkeys, totps } = await loadFactors();
+    setPasskeys(passkeys);
+    setTotps(totps);
   }, []);
 
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    let live = true;
+    loadFactors().then(({ passkeys, totps }) => {
+      if (!live) return;
+      setPasskeys(passkeys);
+      setTotps(totps);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
 
   async function addPasskey() {
     setError(null);

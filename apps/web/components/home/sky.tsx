@@ -70,7 +70,10 @@ export function Sky({ count, children }: { count: number; children: React.ReactN
       window.removeEventListener('scroll', onScroll);
       reduce.removeEventListener('change', onReduce);
       const cic = (window as Window & { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback;
-      if (idleId !== null) (cic ? cic(idleId) : window.clearTimeout(idleId));
+      if (idleId !== null) {
+        if (cic) cic(idleId);
+        else window.clearTimeout(idleId);
+      }
       handle?.dispose();
     };
   }, [count]);

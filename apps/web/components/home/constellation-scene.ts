@@ -144,7 +144,11 @@ export function createConstellation(canvas: HTMLCanvasElement, recordCount: numb
   const count = Math.max(1, Math.min(MAX_STARS, Math.floor(recordCount)));
   const small = Math.min(window.innerWidth, window.innerHeight) < 700;
   const renderer = new WebGLRenderer({ canvas, antialias: false, alpha: true, powerPreference: 'low-power' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, small ? 1.5 : 1.75));
+  // Adaptive quality: start at a modest pixel ratio and step down if frames run over budget
+  // (software WebGL, low-end phones). Stars are soft points, so lower resolution reads fine.
+  const ratios = [Math.min(window.devicePixelRatio || 1, small ? 1.25 : 1.5), 1, 0.75, 0.5].filter((r, i, a) => a.indexOf(r) === i && r <= a[0]!);
+  let ratioIndex = 0;
+  renderer.setPixelRatio(ratios[0]!);
   renderer.setClearColor(0x000000, 0);
 
   const scene = new Scene();
@@ -193,21 +197,57 @@ export function createConstellation(canvas: HTMLCanvasElement, recordCount: numb
   let active = true;
   let raf = 0;
   let first = true;
+  let lowPower = false; // drift frozen; redraw only while the scroll position moves
+  let frozenT = 0;
+  let lastDraw = -Infinity;
+  let slowFrames = 0;
+  let sampled = 0;
+  const FRAME_INTERVAL = 1000 / 30; // the drift is slow; 30 fps is plenty
+  // GPU work is asynchronous, so judge speed by the gap between draws rather than by
+  // timing render(): a gap well past the 30 fps interval means the device is struggling.
+  const SLOW_GAP_MS = 50;
   const t0 = performance.now();
+
+  function setRatio(i: number) {
+    ratioIndex = i;
+    renderer.setPixelRatio(ratios[i]!);
+    material.uniforms.uPixelRatio!.value = ratios[i]!;
+    resize();
+  }
 
   function frame(now: number) {
     raf = 0;
     if (!active || document.hidden) return;
-    const t = (now - t0) / 1000;
-    shown += (progress - shown) * 0.06; // ease toward the scroll position
-    material.uniforms.uTime!.value = t;
-    material.uniforms.uProgress!.value = shown;
-    group.rotation.y = Math.sin(t * 0.035) * 0.22 * (1 - shown);
-    group.rotation.z = t * 0.006 * (1 - shown);
-    renderer.render(scene, camera);
-    if (first) {
-      first = false;
-      onFirstFrame?.();
+    const settling = Math.abs(progress - shown) > 0.0015;
+    if (lowPower && !settling) {
+      lastDraw = -Infinity;
+      return; // idle until the next scroll
+    }
+    if (now - lastDraw >= FRAME_INTERVAL - 2) {
+      const gap = now - lastDraw;
+      lastDraw = now;
+      const t = lowPower ? frozenT : (now - t0) / 1000;
+      shown += (progress - shown) * (lowPower ? 0.25 : 0.08); // ease toward the scroll position
+      material.uniforms.uTime!.value = t;
+      material.uniforms.uProgress!.value = shown;
+      group.rotation.y = Math.sin(t * 0.035) * 0.22 * (1 - shown);
+      group.rotation.z = t * 0.006 * (1 - shown);
+      renderer.render(scene, camera);
+      if (first) {
+        first = false;
+        onFirstFrame?.();
+      } else if (!lowPower && sampled < 120 && Number.isFinite(gap)) {
+        sampled++;
+        if (gap > SLOW_GAP_MS) {
+          slowFrames++;
+          // Two slow frames: drop resolution. Four in all: stop the idle drift for good,
+          // so a struggling device spends nothing on the sky until the reader scrolls.
+          if (slowFrames >= 4 || ratioIndex >= ratios.length - 1) {
+            lowPower = true;
+            frozenT = t;
+          } else if (slowFrames % 2 === 0) setRatio(ratioIndex + 1);
+        }
+      }
     }
     raf = requestAnimationFrame(frame);
   }
@@ -225,6 +265,7 @@ export function createConstellation(canvas: HTMLCanvasElement, recordCount: numb
   return {
     setProgress(p) {
       progress = Math.min(1, Math.max(0, p));
+      start();
     },
     setActive(next) {
       active = next;

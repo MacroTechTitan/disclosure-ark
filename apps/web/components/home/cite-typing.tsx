@@ -15,10 +15,8 @@ export function CiteTyping({ full, short }: { full: string; short: string }) {
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setShown(full.length);
-      return;
-    }
+    // Reduced motion: CSS shows the full text (see below), so there is nothing to animate.
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     let timer = 0;
     const io = new IntersectionObserver(
       ([entry]) => {
@@ -56,9 +54,12 @@ export function CiteTyping({ full, short }: { full: string; short: string }) {
   return (
     <div ref={ref}>
       <p className="sr-only">{full}</p>
-      <p aria-hidden="true" className="min-h-[9.5rem] font-display text-xl leading-relaxed text-ivory md:min-h-[8rem] md:text-[1.35rem]" data-testid="cite-typed">
-        {full.slice(0, shown)}
-        <span className={`ml-0.5 inline-block h-[1.1em] w-[2px] translate-y-[3px] bg-amber ${done ? 'ark-caret' : ''}`} />
+      <p aria-hidden="true" className="min-h-[9.5rem] font-display text-xl leading-relaxed text-ivory md:min-h-[8rem] md:text-[1.35rem]">
+        <span className="hidden motion-reduce:inline" data-testid="cite-full">{full}</span>
+        <span className="motion-reduce:hidden" data-testid="cite-typed">
+          {full.slice(0, shown)}
+          <span className={`ml-0.5 inline-block h-[1.1em] w-[2px] translate-y-[3px] bg-amber ${done ? 'ark-caret' : ''}`} />
+        </span>
       </p>
       <div className="mt-8 grid gap-3 border-t border-hairline pt-6">
         <div className="flex flex-wrap items-center justify-between gap-3">

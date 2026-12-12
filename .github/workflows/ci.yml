@@ -1,0 +1,90 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: lint, typecheck, unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+
+  db:
+    name: database (pgTAP RLS tests + hash-chain parity)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Start local Supabase (database only)
+        run: pnpm exec supabase db start
+      - name: pgTAP
+        run: pnpm exec supabase test db
+      - name: Canonical JSON / hash chain parity with Postgres
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: pnpm --filter @da/core test
+
+  e2e:
+    name: Playwright (desktop + mobile)
+    runs-on: ubuntu-latest
+    needs: [check]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Start local Supabase
+        run: pnpm exec supabase start -x studio,imgproxy,storage-api,realtime,edge-runtime,logflare,vector,supavisor
+      - name: Write apps/web/.env.local from the local stack (throwaway demo keys, never committed)
+        run: |
+          status=$(pnpm exec supabase status -o json)
+          anon=$(echo "$status" | jq -r '.ANON_KEY // .PUBLISHABLE_KEY')
+          service=$(echo "$status" | jq -r '.SERVICE_ROLE_KEY // .SECRET_KEY')
+          echo "::add-mask::$service"
+          {
+            echo "NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321"
+            echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$anon"
+            echo "SUPABASE_SERVICE_ROLE_KEY=$service"
+            echo "NEXT_PUBLIC_SITE_URL=http://localhost:3000"
+            echo "KYC_MODE=stub"
+            echo "DIDIT_WEBHOOK_SECRET=ci-$(openssl rand -hex 24)"
+            echo "STATS_MODE=mock"
+          } > apps/web/.env.local
+      - run: pnpm --filter @da/web build
+      - run: pnpm --filter @da/web exec playwright install --with-deps chromium
+      - run: pnpm --filter @da/web test:e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright
+          path: |
+            apps/web/playwright-report
+            docs/screenshots
+          retention-days: 14
