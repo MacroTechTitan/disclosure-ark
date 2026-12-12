@@ -1,0 +1,2 @@
+# Python side of the ingest worker (Phase 3): OCR, Whisper, fingerprints.
+# Pinned when Phase 3 lands. Kept here so the monorepo layout matches SPEC §1.

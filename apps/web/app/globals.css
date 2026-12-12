@@ -1,0 +1,198 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+/*
+ * Disclosure Ark design tokens (SPEC §10): an observatory crossed with a sealed vault.
+ * Deep space black-navy, ivory text, archival amber accent, cold signal cyan used sparingly.
+ * All text pairs below meet WCAG AA on --ink-950.
+ */
+:root {
+  --ink-950: #05070d;
+  --ink-900: #0a0e18;
+  --ink-850: #0e1320;
+  --ink-800: #121929;
+  --ivory: #ede6d6;
+  --ivory-dim: #bdb6a7; /* 10.1:1 on ink-950 */
+  --ivory-faint: #938c7e; /* 6.0:1 on ink-950 */
+  --amber: #d9a441; /* 9.0:1 on ink-950 */
+  --amber-deep: #a97a26;
+  --cyan: #5cc8e8; /* 10.4:1 on ink-950 */
+  --hairline: rgb(237 230 214 / 0.12);
+  --hairline-strong: rgb(237 230 214 / 0.22);
+
+  /* shadcn/ui semantic variables */
+  --radius: 0.375rem;
+  --background: var(--ink-950);
+  --foreground: var(--ivory);
+  --card: var(--ink-900);
+  --card-foreground: var(--ivory);
+  --popover: var(--ink-900);
+  --popover-foreground: var(--ivory);
+  --primary: var(--amber);
+  --primary-foreground: var(--ink-950);
+  --secondary: var(--ink-800);
+  --secondary-foreground: var(--ivory);
+  --muted: var(--ink-850);
+  --muted-foreground: var(--ivory-dim);
+  --accent: var(--ink-800);
+  --accent-foreground: var(--ivory);
+  --destructive: #e5675a;
+  --border: var(--hairline);
+  --input: var(--hairline-strong);
+  --ring: var(--amber);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-ink-950: var(--ink-950);
+  --color-ink-900: var(--ink-900);
+  --color-ink-850: var(--ink-850);
+  --color-ink-800: var(--ink-800);
+  --color-ivory: var(--ivory);
+  --color-ivory-dim: var(--ivory-dim);
+  --color-ivory-faint: var(--ivory-faint);
+  --color-amber: var(--amber);
+  --color-amber-deep: var(--amber-deep);
+  --color-signal: var(--cyan);
+  --color-hairline: var(--hairline);
+  --color-hairline-strong: var(--hairline-strong);
+
+  --font-display: var(--font-fraunces), 'Iowan Old Style', Georgia, serif;
+  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, 'SFMono-Regular', Menlo, monospace;
+
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 2px);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    color-scheme: dark;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    font-feature-settings: 'ss01', 'tnum' 0;
+  }
+  ::selection {
+    background: rgb(217 164 65 / 0.35);
+    color: var(--ivory);
+  }
+  :focus-visible {
+    outline: 2px solid var(--amber);
+    outline-offset: 3px;
+  }
+  .font-mono {
+    font-variant-numeric: tabular-nums slashed-zero;
+  }
+}
+
+/* Long-form text (policies, guide). */
+@layer components {
+  .prose-ark {
+    @apply text-ivory-dim leading-relaxed;
+    max-width: 68ch;
+  }
+  .prose-ark h2 {
+    @apply font-display text-ivory mt-10 mb-3 text-2xl;
+  }
+  .prose-ark h3 {
+    @apply text-ivory mt-8 mb-2 text-lg font-medium;
+  }
+  .prose-ark p {
+    @apply my-4;
+  }
+  .prose-ark ul {
+    @apply my-4 list-disc space-y-1 pl-6;
+  }
+  .prose-ark ol {
+    @apply my-4 list-decimal space-y-1 pl-6;
+  }
+  .prose-ark a {
+    @apply text-amber underline decoration-amber/40 underline-offset-4 hover:decoration-amber;
+  }
+  .prose-ark strong {
+    @apply text-ivory font-medium;
+  }
+  .prose-ark code {
+    @apply font-mono text-[0.92em] text-signal;
+  }
+}
+
+/* Homepage motion. Everything here is disabled under prefers-reduced-motion. */
+@keyframes ark-flow {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+@keyframes ark-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes ark-caret {
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes ark-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.ark-flow {
+  stroke-dasharray: 4 8;
+  animation: ark-flow 1.2s linear infinite;
+}
+.ark-pulse {
+  animation: ark-pulse 2.8s ease-in-out infinite;
+}
+.ark-caret {
+  animation: ark-caret 1s steps(1) infinite;
+}
+.ark-rise {
+  animation: ark-rise 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ark-flow,
+  .ark-pulse,
+  .ark-caret,
+  .ark-rise {
+    animation: none !important;
+  }
+  html {
+    scroll-behavior: auto !important;
+  }
+}
