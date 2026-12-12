@@ -1,7 +1,7 @@
 DISCLOSURE ARK: HANDOFF (Phases 1 and 2, SPEC §13)
 Date: 2026-12-12
 Repo (intended): MacroTechTitan/disclosure-ark, public, AGPL-3.0-only
-Branch: main (4 commits: 8033a1b, b864c31, 7b99467, d602b10)
+Branch: main (5 commits; see git log)
 Source of truth: docs/SPEC.md
 
 ======================================================================
