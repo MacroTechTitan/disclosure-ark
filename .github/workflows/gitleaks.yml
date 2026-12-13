@@ -8,9 +8,14 @@ jobs:
   scan:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
+      # This repository uses SHA-256 object IDs, which actions/checkout cannot fetch yet.
+      # Full history, so gitleaks scans every commit.
+      - name: Checkout (SHA-256 repository, full history)
+        run: |
+          git init -q --object-format=sha256 -b main .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch -q origin "+refs/heads/*:refs/remotes/origin/*" "$GITHUB_SHA"
+          git checkout -q "$GITHUB_SHA"
       - name: Install gitleaks
         run: |
           curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.28.0/gitleaks_8.28.0_linux_x64.tar.gz | tar -xz gitleaks
