@@ -1,33 +1,24 @@
 DISCLOSURE ARK: HANDOFF (Phases 1 and 2, SPEC §13)
-Date: 2026-12-12
-Repo (intended): MacroTechTitan/disclosure-ark, public, AGPL-3.0-only
-Branch: main (5 commits; see git log)
+Date: 2026-12-13
+Repo: https://github.com/MacroTechTitan/disclosure-ark (public, AGPL-3.0-only)
+Branch: main (pushed; see git log)
 Source of truth: docs/SPEC.md
 
 ======================================================================
-0. BLOCKER: THE REPO IS NOT ON GITHUB YET
+0. REPO STATUS
 ======================================================================
-The cloud session that built this could not create or push to GitHub.
- - The `gh` token was rejected (`gh repo create` returned 403).
- - Attaching MacroTechTitan/disclosure-ark for push answered "not found / no access".
-Everything is committed locally on `main` in the session container. A git bundle
-of the full history was produced alongside this file (see the session's final
-message for its path).
-
-To publish, on a machine logged in as the MacroTechTitan org owner:
-  1. Create the repo EMPTY, with no README and no licence, because LICENSE is already
-     committed:
-       gh repo create MacroTechTitan/disclosure-ark --public \
-         --description "Disclosure Ark: private, open-source research archive operated by ISILP. Built by Macro Tech Titan, powered by Maximus OSI."
-  2. Then either:
-       a) clone from the bundle and push:
-            git clone disclosure-ark.bundle disclosure-ark && cd disclosure-ark
-            git remote set-url origin https://github.com/MacroTechTitan/disclosure-ark.git
-            git push -u origin main
-       b) or connect GitHub at https://claude.ai/connect-github, install the Claude GitHub App
-          on the repo, and ask a Claude session to push.
-  3. Gitleaks runs in CI on every push (.github/workflows/gitleaks.yml). History was
-     scanned locally before every commit: no leaks.
+ - Pushed to GitHub on top of the GitHub-generated "Initial commit".
+ - The GitHub repo uses SHA-256 object IDs. The local work was SHA-1, so the six
+   commits were replayed on top of it with identical trees, messages, authors and
+   dates. Commit IDs therefore differ from any earlier SHA-1 bundle. Discard that
+   bundle and clone from GitHub. SHA-256 needs Git 2.29 or later; some tools
+   (older IDE git integrations, some CI actions) may not support it yet.
+ - The GitHub-generated LICENSE was GPL-3.0. It is now replaced by the AGPL-3.0
+   text (SPEC). The README is replaced by the project README.
+ - Gitleaks runs in CI on every push (.github/workflows/gitleaks.yml). The history was
+   scanned locally before the push: no leaks.
+ - CI (.github/workflows/ci.yml) runs lint, typecheck, unit tests, pgTAP and Playwright.
+   Check the first run in the Actions tab.
 
 ======================================================================
 1. WHAT IS BUILT
@@ -128,7 +119,7 @@ Caveats to confirm on first real `supabase start`:
    16/17 differences, but run `pnpm test:db` once.
  - The CI e2e job reads keys from `supabase status -o json` as ANON_KEY/SERVICE_ROLE_KEY,
    falling back to PUBLISHABLE_KEY/SECRET_KEY. Check the names on the first CI run.
- - ci.yml has not run on GitHub yet, because the repo does not exist.
+ - ci.yml first ran with this push; if actions/checkout trips over the SHA-256 repo format, that is the first thing to look at.
 
 ======================================================================
 4. STUBS AND OPEN ITEMS
