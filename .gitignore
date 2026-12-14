@@ -1,5 +1,6 @@
 # Secrets — never in the repo (SPEC §0)
 .env
+.vercel/
 .env*
 !.env.example
 keys/
