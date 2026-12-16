@@ -3,7 +3,9 @@
   "private": true,
   "license": "AGPL-3.0-only",
   "packageManager": "pnpm@10.28.0",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "pnpm --filter @da/web dev",
     "build": "pnpm -r build",
@@ -14,13 +16,20 @@
     "test:e2e": "pnpm --filter @da/web test:e2e",
     "db:start": "supabase start",
     "db:reset": "supabase db reset",
-    "gitleaks": "gitleaks git --config .gitleaks.toml --redact ."
+    "gitleaks": "gitleaks git --config .gitleaks.toml --redact .",
+    "bootstrap:keyholder": "node tools/bootstrap/first-keyholder.mjs"
   },
   "devDependencies": {
     "supabase": "3.6.0",
     "typescript": "5.9.3"
   },
   "pnpm": {
-    "onlyBuiltDependencies": ["supabase", "esbuild", "sharp", "@tailwindcss/oxide", "unrs-resolver"]
+    "onlyBuiltDependencies": [
+      "supabase",
+      "esbuild",
+      "sharp",
+      "@tailwindcss/oxide",
+      "unrs-resolver"
+    ]
   }
 }

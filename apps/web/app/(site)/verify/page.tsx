@@ -16,6 +16,23 @@ export default async function VerifyPage({ searchParams }: { searchParams: Promi
   const { error } = await searchParams;
   const mode = kycMode();
 
+  if (!viewer.access.kyc_required) {
+    return (
+      <>
+        <PageIntro eyebrow="Membership" title="Identity checks">
+          Identity checks are not switched on yet. Your account can already read, search and cite.
+        </PageIntro>
+        {viewer.status === 'suspended' ? (
+          <p role="alert" className="text-ivory">This account is suspended. Write to the archive team if you think this is a mistake.</p>
+        ) : (
+          <Button asChild size="lg">
+            <Link href="/explore">Enter the reading room</Link>
+          </Button>
+        )}
+      </>
+    );
+  }
+
   return (
     <>
       <PageIntro eyebrow="Membership" title="Verify your identity">

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { Fraunces, IBM_Plex_Mono, IBM_Plex_Sans } from 'next/font/google';
+import { arkConfig } from '@da/config';
 import { SiteFooter } from '@/components/site-footer';
 import './globals.css';
 
@@ -9,17 +10,16 @@ const plexSans = IBM_Plex_Sans({ subsets: ['latin'], variable: '--font-plex-sans
 const plexMono = IBM_Plex_Mono({ subsets: ['latin'], variable: '--font-plex-mono', weight: ['400', '500'], display: 'swap' });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'https://disclosureark.org'),
-  title: { default: 'Disclosure Ark: the record, preserved', template: '%s · Disclosure Ark' },
-  description:
-    'A permanent, private archive of exopolitics research, testimony and historical documents. Write-once. Never deleted. A research archive of ISILP.',
-  applicationName: 'Disclosure Ark',
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? `https://${arkConfig.domain}`),
+  title: { default: `${arkConfig.name}: ${arkConfig.tagline}`, template: `%s · ${arkConfig.name}` },
+  description: arkConfig.description,
+  applicationName: arkConfig.name,
   robots: { index: true, follow: true },
   icons: { icon: '/icon.svg' },
 };
 
 export const viewport: Viewport = {
-  themeColor: '#05070D',
+  themeColor: arkConfig.brand.background,
   colorScheme: 'dark',
 };
 

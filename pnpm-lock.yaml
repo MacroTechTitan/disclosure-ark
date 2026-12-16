@@ -17,6 +17,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@da/config':
+        specifier: workspace:*
+        version: link:../../config
       '@da/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -96,6 +99,15 @@ importers:
       '@da/core':
         specifier: workspace:*
         version: link:../../packages/core
+    devDependencies:
+      '@types/node':
+        specifier: 22.20.8
+        version: 22.20.8
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+
+  config:
     devDependencies:
       '@types/node':
         specifier: 22.20.8

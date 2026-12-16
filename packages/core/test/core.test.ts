@@ -106,5 +106,10 @@ describe('session strength', () => {
     expect(sessionSatisfiesRole('researcher', 'totp')).toBe(true);
     expect(sessionSatisfiesRole('admin', 'totp')).toBe(false);
     expect(sessionSatisfiesRole('member', 'basic')).toBe(true);
+    // Task C: admin and keyholder need a passkey AND a TOTP step-up.
+    expect(sessionSatisfiesRole('keyholder', 'passkey', [{ method: 'passkey' }], 'aal1')).toBe(false);
+    expect(sessionSatisfiesRole('keyholder', 'passkey', [{ method: 'passkey' }, { method: 'totp' }], 'aal2')).toBe(true);
+    expect(sessionSatisfiesRole('admin', 'totp', [{ method: 'magiclink' }, { method: 'totp' }], 'aal2')).toBe(false);
+    expect(sessionSatisfiesRole('curator', 'passkey', [{ method: 'passkey' }], 'aal1')).toBe(true);
   });
 });

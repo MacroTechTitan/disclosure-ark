@@ -6,7 +6,9 @@ export type Doc = { n: number; title: string; summary?: string; status: string; 
 
 const ROOT = path.join(process.cwd(), 'content');
 
-function parse(raw: string): { meta: Record<string, string>; body: string } {
+function parse(input: string): { meta: Record<string, string>; body: string } {
+  // Normalise CRLF (Windows checkouts with core.autocrlf) so front matter is always found.
+  const raw = input.replace(/\r\n?/g, '\n');
   const m = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(raw);
   if (!m) return { meta: {}, body: raw };
   const meta: Record<string, string> = {};

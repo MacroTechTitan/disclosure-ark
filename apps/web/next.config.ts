@@ -17,7 +17,7 @@ const securityHeaders = [
 const config: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
-  transpilePackages: ['@da/core'],
+  transpilePackages: ['@da/core', '@da/config'],
   outputFileTracingRoot: path.join(__dirname, '../..'),
   outputFileTracingIncludes: { '/**': ['./content/**/*'] },
   async headers() {
