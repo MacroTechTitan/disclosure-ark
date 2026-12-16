@@ -81,6 +81,8 @@ test.describe('homepage (SPEC §10)', () => {
   });
 
   test('screenshots for review', async ({ page }, info) => {
+    // Software WebGL on CI runners is slow: the full-page capture alone can pass 60 s.
+    test.setTimeout(240_000);
     fs.mkdirSync(SHOTS, { recursive: true });
     const name = info.project.name;
     await page.goto('/');
@@ -98,6 +100,7 @@ test.describe('homepage (SPEC §10)', () => {
     await page.screenshot({ path: path.join(SHOTS, `home-${name}-clusters.png`) });
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.waitForTimeout(1500);
-    await page.screenshot({ path: path.join(SHOTS, `home-${name}-full.png`), fullPage: true });
+    // CSS scale keeps the full-page image to a quarter of the pixels at deviceScaleFactor 2.
+    await page.screenshot({ path: path.join(SHOTS, `home-${name}-full.png`), fullPage: true, scale: 'css', timeout: 180_000 });
   });
 });
