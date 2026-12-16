@@ -7,14 +7,16 @@
 **Engine:** Maximus (maximus.macrotechtitan.com), Organic Systems Intelligence (OSI).
 **Security:** TitanShield (shield.macrotechtitan.com).
 **Policies (source of truth):** "Disclosure Ark — Site Policies" doc. Export to `content/policies/*.md` once ISILP approves it. Until then, build the pages with placeholder text and the same section numbering.
-**Status:** spec approved for build, 2026-12-12.
+**Status:** spec approved for build, 2026-12-12. v1.1 (2026-12-13): adds the Video Vault (section 4a) and the Swiss vault drive sets (section 11). v1.2 (2026-12-14): MTT accounts only; open source, run-your-own-Ark (section 14).
 
 ---
 
 ## 0. Ground rules
 
-- Every vendor account is opened in ISILP's name and billed to ISILP: Cloudflare, Backblaze, Supabase, Vercel team, Didit, Stripe, Resend and GitHub org. The only exception is the code repo, which can live under MacroTechTitan.
-- No MTT product shares infrastructure, keys or databases with this project.
+- ISILP opens no vendor accounts. Everything runs on Macro Tech Titan's existing accounts: Vercel (MacroTechTitan team), Cloudflare, Supabase, Backblaze, AWS (Video Vault only), Didit, Resend and the MacroTechTitan GitHub org. ISILP holds the domain, the policies and the donations.
+- MTT is a donor: it donates its engineering as volunteer services and donates the hosting. Joseph handles the MTT/ISILP arrangements; the build does not model billing between them.
+- The whole system is published free and open source so other researchers can run their own Ark (section 14).
+- Inside MTT's accounts, Disclosure Ark is fully separated: its own Supabase project, its own buckets, its own scoped keys. No other MTT product shares its databases, buckets or keys.
 - Nothing ever hard-deletes a record, a file or a log row. "Remove" means hide, restrict or redact, and the action is logged with a reason.
 - The app's storage credentials have no delete permission on any bucket.
 - The repo is public under the AGPL-3.0 licence. Secrets, keys and archive data are never in the repo. Add gitleaks to CI.
@@ -27,10 +29,11 @@
 | Layer | Choice |
 |---|---|
 | App | Next.js (App Router, TypeScript, Tailwind, shadcn/ui), monorepo `apps/web`, `apps/worker`, `packages/core` |
-| Hosting | Vercel (ISILP team), project `disclosure-ark` |
+| Hosting | Vercel (MacroTechTitan team), project `disclosure-ark` |
 | DB / auth | Supabase (new ISILP project): Postgres, Auth with passkeys + TOTP, RLS, pg_trgm, ltree, pgvector |
-| Reading storage | Cloudflare R2, buckets `da-originals` (encrypted originals) and `da-derivatives` (previews, proxies, OCR text) |
-| Preservation | Backblaze B2 (separate ISILP account): bucket `da-vault`, Object Lock **compliance** mode, rolling 365-day retention, extended daily |
+| Reading storage | Cloudflare R2, buckets `da-originals` (encrypted originals, except Video Vault masters) and `da-derivatives` (previews, HLS streaming copies, OCR text) |
+| Video Vault | AWS S3 bucket `da-video-masters` (MTT AWS account, dedicated bucket and IAM role), storage class `DEEP_ARCHIVE`, Object Lock **compliance** mode, rolling 365-day retention extended daily. Holds encrypted video masters only |
+| Preservation | Backblaze B2 (MTT account, dedicated bucket and keys): bucket `da-vault`, Object Lock **compliance** mode, rolling 365-day retention, extended daily |
 | KYC | Didit, hosted flow plus webhook |
 | Email | Resend from `archive@disclosureark.org` |
 | Ingest worker | `apps/worker` (Node + Python). Runs on Joseph's Mac mini by default, with a Render background worker as fallback. Tools: ffmpeg, ocrmypdf/Tesseract, Apache Tika, Whisper (local), ClamAV, exiftool, libvips |
@@ -62,11 +65,12 @@ Core tables. All rows are append-only or soft-state: no `DELETE` grants for any 
 - `researcher_archives` (id, researcher_id, code [e.g. `JDOE`, unique, immutable], name ["Jane Doe Archive"], slug, bio, download_rule [`auto`|`ask`|`never`], quota_gb, used_gb)
 - `uploads` (id, archive_id, started_by, root_name, file_count, byte_count, status, manifest jsonb)
 - `folders` (id, archive_id, path ltree, display_path text, parent_id): the uploaded tree, kept exactly as uploaded
-- `records` (id, ark_id [unique, immutable], archive_id, folder_id, original_filename, original_relpath, sha256, size_bytes, mime_detected, ext, kind, title, description, record_date, record_date_precision [`day`|`month`|`year`|`decade`|`unknown`], record_date_source, record_date_confidence, language, page_count, duration_s, width, height, visibility [`members`|`restricted`|`hidden`], hidden_reason, created_at)
+- `records` (id, ark_id [unique, immutable], archive_id, folder_id, original_filename, original_relpath, sha256, size_bytes, mime_detected, ext, kind, title, description, record_date, record_date_precision [`day`|`month`|`year`|`decade`|`unknown`], record_date_source, record_date_confidence, language, page_count, duration_s, width, height, visibility [`members`|`restricted`|`hidden`], hidden_reason, storage_tier [`standard`|`video_vault`], master_location [`r2`|`deep_archive`], created_at)
 - `record_text` (record_id, source [`text`|`ocr`|`transcript`], body, tsv tsvector, embedding vector)
 - `record_metadata` (record_id, raw jsonb): EXIF, XMP, ID3 and PDF info
 - `blobs` (sha256 PK, r2_key, b2_key, wrapped_dek, size, first_seen): content-addressed, one blob per unique file
-- `derivatives` (record_id, kind [`thumb`|`preview_pdf`|`proxy_mp4`|`waveform`|`ocr_pdf`], r2_key)
+- `derivatives` (record_id, kind [`thumb`|`preview_pdf`|`proxy_mp4`|`hls_stream`|`waveform`|`ocr_pdf`], r2_key)
+- `restore_requests` (id, record_id, requested_by, reason [`download`|`keyholder`|`verification`], tier [`standard`|`bulk`], status [`queued`|`restoring`|`ready`|`delivered`|`expired`], s3_restore_expires_at, delivered_link_expires_at, created_at): tracks Deep Archive restores
 - `taxonomy_terms` (id, facet, slug, label, parent_id, scope_note)
 - `record_terms` (record_id, term_id, confidence, assigned_by [`osi`|`user:<id>`], status [`suggested`|`confirmed`|`rejected`])
 - `entities` (id, type [`person`|`org`|`place`|`event`|`program`|`craft`|`document_series`], name, aliases[], geo, wikidata_qid)
@@ -123,6 +127,29 @@ Core tables. All rows are append-only or soft-state: no `DELETE` grants for any 
 - Rotation only re-wraps DEKs.
 
 **Folder structure:** `folders.path` mirrors the uploaded tree byte-for-byte, including original names. The Researcher Archive view is always this tree.
+
+## 4a. Video Vault (separate storage tier for video)
+
+**Why:** video is most of any archive's bytes. Keeping camera masters live on R2 with two more online copies costs about $32/TB/month. Splitting the master from the viewing copy cuts video to about $8.50/TB/month (about $2,500/TB preserved forever instead of $10,000) without giving up a single original byte.
+
+**Routing rule (worker, after stage 2 Identify):**
+- `kind = video` AND `size_bytes >= 500 MB` → `storage_tier = video_vault`.
+- Everything else, including short clips under 500 MB → `standard` (unchanged pipeline).
+- A Curator or Keyholder can set any video record to `standard` (instant original), e.g. a key piece of evidence that is downloaded often. The switch is logged in `audit_log`.
+
+**Pipeline for `video_vault` records:**
+1. Stages 1–4 as normal (scan, identify, fingerprint, transcribe). The **SHA-256 of the original** stays the record's identity, its citation fingerprint and its Bitcoin anchor.
+2. Streaming copy: ffmpeg → H.264/AAC HLS ladder 360p / 720p / 1080p (no upscaling; `-preset veryfast`), CRF tuned so 1080p ≈ 1 GB/hour. Stored in `da-derivatives/hls/{ark_id}/`. Not encrypted at rest beyond R2's own encryption, because it is a lossy viewing copy, but only ever served through signed 5-minute URLs with the per-member watermark.
+3. Master: encrypt (per-file DEK, as stage 7), upload to `da-video-masters/objects/{sha256}` with `StorageClass=DEEP_ARCHIVE` and Object Lock retention. Verify the uploaded object's checksum before marking `master_location = deep_archive`.
+4. The master is written to the next Swiss vault drive set run (section 11). It is NOT copied to R2 `da-originals` or to the B2 daily backup, and it is NOT inside the monthly Lifeboat (a monthly rebuild would force a Deep Archive retrieval of every video). Copies of each master: Deep Archive (locked) + vault Set A + vault Set B.
+5. The B2 daily backup and the Lifeboat DO include: the HLS streaming copies' manifest, every master's SHA-256, its Deep Archive key and its wrapped DEK, so any Keyholder can locate and decrypt every master from either Deep Archive or the vault drives.
+
+**Getting an original (restore flow):**
+- Member download request approved (section 7) → create `restore_requests` row → worker calls S3 `RestoreObject` (Standard tier, typically within 12 hours; Bulk tier within 48 hours for large Keyholder exports) → when `ready`, worker copies the restored object to a temporary R2 key, issues the 72-hour watermarked link, then deletes only the temporary copy (the master in Deep Archive is untouched and locked).
+- The reading room shows "Original available in 12–48 hours" on video_vault records, with a Request button for eligible members.
+- Keyholder full export: a console button queues Bulk restores of all masters, or the Keyholder restores from the vault drives directly.
+
+**Costs (for the dashboard in the console):** Deep Archive ≈ $1/TB-month (180-day minimum per object, retrieval billed per GB); streaming copies ≈ a third of master size on R2 at $15/TB-month with free egress; vault drives ≈ $18/TB of masters per year.
 
 ## 5. Classification, identification and sorting (Maximus OSI)
 
@@ -271,9 +298,10 @@ disclosureark.org / {archive.name} / {original_filename}
 
 ## 11. Preservation jobs
 
-- **Daily (02:00 UTC):** restic backup of `da-originals` (already encrypted), the derivatives manifest and a full DB dump (pg_dump, age-encrypted) to `da-vault/restic/`.
+- **Daily (02:00 UTC):** restic backup of `da-originals` (already encrypted; Video Vault masters are not in this bucket), the derivatives manifest and a full DB dump (pg_dump, age-encrypted) to `da-vault/restic/`.
   - Object Lock compliance, 365 days. A daily job extends retention on current snapshots.
-- **Monthly (1st, 03:00 UTC):** build the Lifeboat.
+- **Swiss vault drive sets (quarterly or yearly vault run):** write new data to new 10 TB drives for Set A and Set B: the Lifeboat volumes since the last run PLUS every new Video Vault master (encrypted, as stored), plus manifest, fingerprints, OpenTimestamps proofs and restore tools. Verify each drive by full read-back before sealing. Health check every 2 years per drive, replace at 5 years.
+- **Monthly (1st, 03:00 UTC):** build the Lifeboat (excludes Video Vault masters; includes their streaming copies' manifest, fingerprints, Deep Archive keys and wrapped DEKs).
   - Contents: the decrypted originals plus their folder trees plus DB export plus citations CSV plus a README.
   - Packed as tar, split into 10–20 volumes of equal size.
   - Each volume age-encrypted to **all active keyholder recipients** (hybrid ML-KEM-768 + X25519, age ≥ 1.3) plus the recovery master recipient.
@@ -302,12 +330,33 @@ disclosureark.org / {archive.name} / {original_filename}
 
 | Phase | Ships | Done when |
 |---|---|---|
-| 1 | Repo, ISILP accounts wired, schema + RLS, auth + passkeys, Didit KYC, footer, policy and guide shells | A test member can register, pass KYC and see an empty reading room. RLS tests pass. |
+| 1 | Public repo with README and run-your-own-Ark guide, MTT accounts wired (Disclosure Ark projects, buckets and scoped keys), schema + RLS, auth + passkeys, Didit KYC, footer, policy and guide shells | A test member can register, pass KYC and see an empty reading room. RLS tests pass. |
 | 2 | Homepage (section 10) | Joseph approves the look on a preview URL. |
 | 3 | Applications, invites, researcher archives, browser folder upload, worker stages 1–5, 7–8 | A 2 GB nested folder uploads, keeps its exact tree, every record gets an Ark ID, and duplicates are detected. |
 | 4 | OSI classification, taxonomy, review queue, search/facets/views, citation, record page with watermarking, access log | Search finds by text, entity and date. Citation matches section 6 exactly. Every view is logged and the chain verifies. |
 | 5 | Download requests, takedowns, collections, console | The full request/approve/72-hour-link cycle works. A takedown hides without deleting. |
-| 6 | B2 vault, daily backup, Lifeboat, anchors, keyholder kit, restore test | A keyholder decrypts last month's Lifeboat on a clean machine. A delete attempt with root B2 credentials fails. |
+| 6 | B2 vault, daily backup, Lifeboat, anchors, keyholder kit, restore test, Video Vault (routing, HLS copies, Deep Archive masters, restore flow) | A keyholder decrypts last month's Lifeboat on a clean machine. A delete attempt with root B2 credentials fails. A 2 GB test video lands in Deep Archive, streams in the reading room within minutes, and its original is restored and downloaded within 48 hours with a matching SHA-256. |
 | 7 | TitanShield pass, desktop uploader, first researchers onboarded | No high findings. The first real archive is live. |
 
 Run each phase as an automated loop: implement, run tests, record a Playwright pass, fix, and repeat. Write a handoff to `C:\Dev\chat\disclosure-ark.txt` at the end of each session.
+
+
+## 14. Open source: run your own Ark
+
+The repo `MacroTechTitan/disclosure-ark` is public from the first commit. Anyone may run their own Ark from it under AGPL-3.0.
+
+**Make it reusable from day one**
+- No name, domain, logo, colour, operator or sponsor is hard-coded. Everything comes from `ark.config.ts` plus environment variables: `ARK_NAME`, `ARK_DOMAIN`, `ARK_OPERATOR`, `ARK_OPERATOR_URL`, `ARK_CITATION_PREFIX`, brand colours and logo paths, donation link. Disclosure Ark's own values live in `config/disclosureark.ts`; an `config/example.ts` ships alongside.
+- Every vendor is behind a small adapter: storage (S3-compatible: R2, B2, AWS, MinIO), KYC (Didit, or "off" for private invite-only Arks), email (Resend or SMTP), archive tier (Deep Archive or "none"). A self-hoster can run on a single server with Postgres + MinIO.
+- `.env.example` lists every variable with a comment. No real keys ever in the repo; gitleaks in CI.
+- Database setup is plain Supabase migrations that also run on any Postgres 16 with the listed extensions.
+- The Lifeboat, restore and verify tools (`tools/lifeboat`, `tools/verify`) run standalone from the command line, so anyone holding a Lifeboat can rebuild and verify an Ark without the web app.
+
+**Docs in the repo**
+- `README.md`: what an Ark is, features, quick start, links to the guides. (Draft: `C:\Dev\DisclosureArkMain\github\README.md`.)
+- `docs/run-your-own-ark.md`: full setup, from accounts to first upload, for a non-developer researcher with a technical friend.
+- `docs/preservation.md`: backups, Lifeboat, offline drive sets, Bitcoin anchoring, restore drills.
+- `docs/security.md`, `docs/architecture.md` (the diagram from the framework doc), `CONTRIBUTING.md`, `SECURITY.md` (private disclosure address), `LICENSE` (AGPL-3.0), and `docs/LICENSE-docs` (CC BY-SA 4.0).
+
+**Acceptance (added to phase 7)**
+- A fresh clone, following only `docs/run-your-own-ark.md`, stands up a working Ark called "Test Ark" on a new domain with its own branding, and passes the phase 1, 3 and 6 checks. Nothing in the running site says Disclosure Ark.

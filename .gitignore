@@ -42,3 +42,6 @@ __pycache__/
 Thumbs.db
 .vscode/
 .idea/
+
+# Vercel CLI link state (holds project IDs and pulled env)
+.vercel/
