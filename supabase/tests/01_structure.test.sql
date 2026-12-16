@@ -3,18 +3,18 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(21);
+select plan(27);
 
 -- Every SPEC §3 table exists.
 select is(
   (select count(*)::int from unnest(array[
-    'profiles', 'researcher_applications', 'researcher_invites', 'researcher_archives', 'uploads',
+    'profiles', 'applications', 'invites', 'researcher_archives', 'uploads',
     'folders', 'records', 'record_text', 'record_metadata', 'blobs', 'derivatives',
     'taxonomy_terms', 'record_terms', 'entities', 'record_entities', 'duplicate_clusters',
     'collections', 'collection_items', 'download_requests', 'takedown_requests',
     'access_log', 'anchors', 'keyholders', 'audit_log'
   ]) as t where to_regclass('public.' || t) is null),
-  0, 'all 24 SPEC §3 tables exist');
+  0, 'all 24 SPEC §3 tables exist (researcher_applications/invites renamed to applications/invites)');
 
 select is(
   (select array_agg(extname::text order by extname) from pg_extension where extname in ('pg_trgm', 'ltree', 'vector')),
@@ -87,11 +87,27 @@ select is(
    where has_table_privilege(r, 'public.' || t, p)),
   '{}'::text[], 'anon/authenticated cannot INSERT or UPDATE the logs directly');
 
--- anon can only run the public counters.
+-- anon can only run the public counters, the public settings and the invite preview.
 select is(
-  (select coalesce(array_agg(p.oid::regprocedure::text order by 1), '{}') from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  (select coalesce(array_agg(p.oid::regprocedure::text order by p.oid::regprocedure::text collate "C"), '{}') from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'EXECUTE')),
-  array['public_stats()'], 'anon can execute only public_stats()');
+  array['invite_preview(text)', 'public_settings()', 'public_stats()'],
+  'anon can execute only public_stats(), public_settings() and invite_preview()');
+
+-- Task C tables and rules.
+select ok(to_regclass('public.ark_settings') is not null and to_regclass('public.application_approvals') is not null,
+  'ark_settings and application_approvals exist');
+select is((select kyc_required from public.ark_settings), false, 'KYC is off until Didit is configured');
+select has_trigger('public', 'application_approvals', 'application_approvals_append_only', 'application approvals are append-only');
+select ok(not has_function_privilege('authenticated', 'public.bootstrap_first_keyholder(text)', 'EXECUTE'),
+  'bootstrap is not callable by signed-in users');
+select ok(not has_table_privilege('authenticated', 'public.applications', 'UPDATE')
+          and not has_table_privilege('authenticated', 'public.invites', 'INSERT'),
+  'applications and invites change only through audited functions');
+select is(
+  (select coalesce(array_agg(p.oid::regprocedure::text order by p.oid::regprocedure::text collate "C"), '{}') from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'public' and p.proname like 'console\_%' and has_function_privilege('anon', p.oid, 'EXECUTE')),
+  '{}'::text[], 'anon cannot call any console function');
 
 -- KYC results and audit writes are server-only.
 select ok(not has_function_privilege('authenticated', 'public.kyc_apply_result(uuid, public.kyc_status, text, text)', 'EXECUTE'),

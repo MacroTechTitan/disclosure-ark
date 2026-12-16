@@ -13,6 +13,7 @@
     "test:e2e": "playwright test --trace off"
   },
   "dependencies": {
+    "@da/config": "workspace:*",
     "@da/core": "workspace:*",
     "@radix-ui/react-slot": "1.5.3",
     "@supabase/ssr": "0.12.7",

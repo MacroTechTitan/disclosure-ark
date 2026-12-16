@@ -25,7 +25,20 @@ export function sessionStrength(amr: AmrEntry[] | undefined, aal: string | undef
   return 'basic';
 }
 
-export function sessionSatisfiesRole(role: Role, strength: 'passkey' | 'totp' | 'basic'): boolean {
+/** Admin and keyholder sessions also need a TOTP step-up (aal2 with a "totp" amr entry). */
+export const needsTotp = (role: Role): boolean => role === 'admin' || role === 'keyholder';
+
+export function hasTotpStepUp(amr: AmrEntry[] | undefined, aal: string | undefined): boolean {
+  return aal === 'aal2' && (amr ?? []).some((a) => a.method === 'totp');
+}
+
+export function sessionSatisfiesRole(
+  role: Role,
+  strength: 'passkey' | 'totp' | 'basic',
+  amr?: AmrEntry[],
+  aal?: string,
+): boolean {
+  if (needsTotp(role)) return strength === 'passkey' && hasTotpStepUp(amr, aal);
   if (needsPasskey(role)) return strength === 'passkey';
   if (needsStrongAuth(role)) return strength !== 'basic';
   return true;

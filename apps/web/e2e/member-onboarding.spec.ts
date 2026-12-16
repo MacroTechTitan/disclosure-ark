@@ -1,11 +1,20 @@
 import { expect, test } from '@playwright/test';
-import { addVirtualAuthenticator, totp, uniqueEmail, watchErrors } from './helpers';
+import { addVirtualAuthenticator, serviceRpc, totp, uniqueEmail, watchErrors } from './helpers';
 
 /**
  * Phase 1 acceptance (SPEC §13): a test member can register, pass KYC and see an empty reading room.
- * Runs against the local Supabase stack with KYC_MODE=stub.
+ * Runs against the local Supabase stack with KYC_MODE=stub, with identity checks switched ON
+ * (the "kyc" Playwright project runs these alone, after the other projects).
  */
-test.describe('member onboarding', () => {
+test.describe('member onboarding (KYC required)', () => {
+  test.describe.configure({ mode: 'serial' });
+  test.beforeAll(async () => {
+    await serviceRpc('set_kyc_required', { p_required: true, p_reason: 'e2e: KYC tests' });
+  });
+  test.afterAll(async () => {
+    await serviceRpc('set_kyc_required', { p_required: false, p_reason: 'e2e: KYC tests done' });
+  });
+
   test('register → passkey → KYC (stub) → empty reading room → passkey sign-in', async ({ page }) => {
     const errors = watchErrors(page);
     await addVirtualAuthenticator(page);

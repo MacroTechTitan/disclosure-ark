@@ -57,7 +57,7 @@ jobs:
         run: pnpm exec supabase test db
       - name: Canonical JSON / hash chain parity with Postgres
         env:
-          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:56322/postgres
         run: pnpm --filter @da/core test
 
   e2e:
@@ -87,7 +87,7 @@ jobs:
           service=$(echo "$status" | jq -r '.SERVICE_ROLE_KEY // .SECRET_KEY')
           echo "::add-mask::$service"
           {
-            echo "NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321"
+            echo "NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:56321"
             echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$anon"
             echo "SUPABASE_SERVICE_ROLE_KEY=$service"
             echo "NEXT_PUBLIC_SITE_URL=http://localhost:3000"
@@ -98,11 +98,14 @@ jobs:
       - run: pnpm --filter @da/web build
       - run: pnpm --filter @da/web exec playwright install --with-deps chromium
       - run: pnpm --filter @da/web test:e2e
+        env:
+          UPDATE_SCREENSHOTS: '1'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: playwright
           path: |
             apps/web/playwright-report
+            apps/web/test-results
             docs/screenshots
           retention-days: 14

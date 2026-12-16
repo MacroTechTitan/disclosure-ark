@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(70);
+select plan(71);
 
 -- ---------------------------------------------------------------------------
 -- Helpers: impersonate a Supabase session. `methods` become the JWT amr claim.
@@ -41,6 +41,9 @@ begin
 end $$;
 
 grant execute on all functions in schema pg_temp to anon, authenticated, service_role;
+
+-- This file tests the KYC-required configuration (SPEC §2). 03_* covers KYC off.
+update public.ark_settings set kyc_required = true;
 
 -- ---------------------------------------------------------------------------
 -- Fixtures (as the migration owner, i.e. a direct server session)
@@ -134,7 +137,7 @@ select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select is((select count(*)::int from public.records), 0, 'unverified users see no records');
 select is((select count(*)::int from public.researcher_archives), 0, 'unverified users see no archives');
 select is((select count(*)::int from public.profiles), 1, 'unverified users see only their own profile');
-select throws_ok($$ insert into public.researcher_applications (public_name, material_description, rights_statement)
+select throws_ok($$ insert into public.applications (public_name, material_description, rights_statement)
                     values ('Pending Person', 'boxes', 'mine') $$, '42501', null, 'unverified users cannot apply as researchers');
 select throws_ok($$ select public.log_access('view', 'cccccccc-0000-0000-0000-000000000001') $$, '42501', null,
   'unverified users cannot log reads');
@@ -159,7 +162,7 @@ select throws_ok($$ insert into public.records (archive_id, original_filename, o
   'members cannot create records');
 select throws_ok($$ insert into public.uploads (archive_id, root_name) values ('aaaaaaaa-0000-0000-0000-000000000001', 'dump') $$,
   '42501', null, 'members cannot upload');
-select lives_ok($$ insert into public.researcher_applications (public_name, material_description, rights_statement)
+select lives_ok($$ insert into public.applications (public_name, material_description, rights_statement)
                    values ('Member Person', '40 boxes of field notes', 'I hold the rights') $$, 'members can apply to host research');
 select lives_ok($$ insert into public.download_requests (record_ids, purpose)
                    values ('{cccccccc-0000-0000-0000-000000000001}', 'Doctoral thesis chapter on 1970s FOIA releases') $$,
@@ -230,6 +233,10 @@ select throws_ok($$ select public.set_user_role('00000000-0000-0000-0000-0000000
   '42501', null, 'an admin signed in without a passkey cannot approve researchers');
 
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000e', array['passkey']);
+select throws_ok($$ select public.set_user_role('00000000-0000-0000-0000-000000000011', 'researcher', 'approved application') $$,
+  '42501', null, 'an admin with a passkey but no TOTP step-up cannot approve researchers (Task C)');
+
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000e', array['passkey', 'totp']);
 select lives_ok($$ select public.set_user_role('00000000-0000-0000-0000-000000000011', 'researcher', 'approved application RA-1') $$,
   'admins approve researchers');
 select throws_ok($$ select public.set_user_role('00000000-0000-0000-0000-00000000000b', 'curator', 'promote') $$, '42501', null,
@@ -239,7 +246,7 @@ select throws_ok($$ select public.set_user_role('00000000-0000-0000-0000-0000000
 select is((select count(*)::int from public.profiles), 8, 'admins see all profiles');
 select ok((select ok from public.verify_access_log_chain()), 'access_log chain verifies');
 
-select pg_temp.as_user('00000000-0000-0000-0000-00000000000f', array['webauthn']);
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000f', array['webauthn', 'totp']);
 select lives_ok($$ select public.set_user_role('00000000-0000-0000-0000-00000000000b', 'curator', 'appointed by ISILP board') $$,
   'keyholders appoint curators');
 select throws_ok($$ select public.set_user_role('00000000-0000-0000-0000-00000000000f', 'member', 'stepping down') $$, '42501', null,

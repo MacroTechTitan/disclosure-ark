@@ -111,6 +111,23 @@
 
 /* Long-form text (policies, guide). */
 @layer components {
+  .ark-textarea,
+  .ark-select {
+    @apply w-full rounded-sm border border-input bg-ink-900 px-3 py-2 text-base text-ivory placeholder:text-ivory-faint md:text-sm;
+    @apply focus-visible:border-amber focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber/30;
+  }
+  .ark-select {
+    @apply h-10;
+  }
+  .ark-table {
+    @apply w-full border-collapse text-left text-sm;
+  }
+  .ark-table th {
+    @apply border-b border-hairline-strong px-3 py-2 font-mono text-xs font-normal uppercase tracking-[0.14em] text-ivory-faint;
+  }
+  .ark-table td {
+    @apply border-b border-hairline px-3 py-2 align-top text-ivory-dim;
+  }
   .prose-ark {
     @apply text-ivory-dim leading-relaxed;
     max-width: 68ch;

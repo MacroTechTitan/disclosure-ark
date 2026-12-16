@@ -4,7 +4,11 @@ import { expect, test } from '@playwright/test';
 import { fullCitation } from '@da/core/citation';
 import { watchErrors } from './helpers';
 
-const SHOTS = path.join(__dirname, '../../../docs/screenshots');
+// Review screenshots. The committed set in docs/screenshots is only overwritten when
+// UPDATE_SCREENSHOTS=1 (CI sets it); local runs write to test-results/ (gitignored).
+const SHOTS = process.env.UPDATE_SCREENSHOTS
+  ? path.resolve(__dirname, '../../../docs/screenshots')
+  : path.resolve(__dirname, '../test-results/screenshots');
 
 test.describe('homepage (SPEC §10)', () => {
   test('hero, counters, sections and footer', async ({ page }) => {
@@ -81,6 +85,10 @@ test.describe('homepage (SPEC §10)', () => {
   });
 
   test('screenshots for review', async ({ page }, info) => {
+    // A full-page capture of a live WebGL canvas, rendered on the CPU (SwiftShader) in CI, takes
+    // well over the default 60 s budget at 2x device pixels. It is a review artifact, not an assertion:
+    // give it 3x the budget and capture the full page at CSS scale.
+    test.slow();
     fs.mkdirSync(SHOTS, { recursive: true });
     const name = info.project.name;
     await page.goto('/');
@@ -98,6 +106,6 @@ test.describe('homepage (SPEC §10)', () => {
     await page.screenshot({ path: path.join(SHOTS, `home-${name}-clusters.png`) });
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.waitForTimeout(1500);
-    await page.screenshot({ path: path.join(SHOTS, `home-${name}-full.png`), fullPage: true });
+    await page.screenshot({ path: path.join(SHOTS, `home-${name}-full.png`), fullPage: true, scale: 'css', timeout: 120_000 });
   });
 });

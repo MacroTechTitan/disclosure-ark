@@ -13,7 +13,8 @@ const FACETS = ['Archive', 'Record type', 'Subject', 'Entity', 'Place', 'Date ra
 export default async function ExplorePage() {
   const viewer = await getViewer();
   if (!viewer) redirect('/login?next=/explore');
-  if (viewer.kycStatus !== 'approved' || viewer.status !== 'active') redirect('/verify');
+  // Membership is decided by the database (active account, and KYC approved when KYC is switched on).
+  if (!viewer.access.is_member) redirect('/verify');
 
   // RLS decides what this member can see.
   const supabase = await createClient();

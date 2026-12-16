@@ -29,6 +29,25 @@ export type Viewer = {
   status: 'active' | 'suspended';
   amr: { method: string }[];
   aal: string;
+  siteAdmin: boolean;
+  /** What the database itself grants this session (public.my_access); RLS uses the same rules. */
+  access: Access;
+};
+
+export type Access = {
+  is_member: boolean;
+  is_researcher: boolean;
+  is_admin: boolean;
+  is_keyholder: boolean;
+  is_site_admin: boolean;
+  has_passkey_session: boolean;
+  has_totp_session: boolean;
+  kyc_required: boolean;
+};
+
+const NO_ACCESS: Access = {
+  is_member: false, is_researcher: false, is_admin: false, is_keyholder: false, is_site_admin: false,
+  has_passkey_session: false, has_totp_session: false, kyc_required: true,
 };
 
 /** The signed-in user and their profile, or null. */
@@ -39,10 +58,11 @@ export async function getViewer(): Promise<Viewer | null> {
   if (!claims?.sub) return null;
   const { data: profile } = await supabase
     .from('profiles')
-    .select('display_name, role, kyc_status, status')
+    .select('display_name, role, kyc_status, status, site_admin')
     .eq('user_id', claims.sub)
     .maybeSingle();
   if (!profile) return null;
+  const { data: access } = await supabase.rpc('my_access').maybeSingle<Access>();
   return {
     userId: claims.sub,
     email: (claims.email as string | undefined) ?? null,
@@ -52,5 +72,14 @@ export async function getViewer(): Promise<Viewer | null> {
     status: profile.status,
     amr: (claims.amr as { method: string }[] | undefined) ?? [],
     aal: (claims.aal as string | undefined) ?? 'aal1',
+    siteAdmin: Boolean(profile.site_admin),
+    access: access ?? NO_ACCESS,
   };
+}
+
+/** Public settings readable before sign-in (the KYC feature flag). */
+export async function getPublicSettings(): Promise<{ kyc_required: boolean }> {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc('public_settings').maybeSingle<{ kyc_required: boolean }>();
+  return data ?? { kyc_required: true };
 }

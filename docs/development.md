@@ -49,7 +49,7 @@ pnpm test:db
 ```
 
 ```bash
-DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres pnpm --filter @da/core test
+DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:56322/postgres pnpm --filter @da/core test
 ```
 
 ```bash

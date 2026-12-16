@@ -2,15 +2,21 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { KeyRound } from 'lucide-react';
+import { KeyRound, Mail } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
-export function LoginForm({ next }: { next: string }) {
+/** Absolute callback URL for email links; `next` must be a same-site path. */
+export function callbackUrl(next: string): string {
+  return `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
+}
+
+export function LoginForm({ next, email: presetEmail = '' }: { next: string; email?: string }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [totpFactor, setTotpFactor] = useState<string | null>(null);
 
@@ -19,7 +25,8 @@ export function LoginForm({ next }: { next: string }) {
     router.refresh();
   };
 
-  async function afterPassword() {
+  /** After any first factor: if the account has an authenticator app, ask for its code (aal2). */
+  async function afterFirstFactor() {
     const supabase = createClient();
     const { data } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
     if (data && data.nextLevel === 'aal2' && data.currentLevel !== 'aal2') {
@@ -33,15 +40,27 @@ export function LoginForm({ next }: { next: string }) {
   async function onPassword(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
-    setBusy(true);
     const form = new FormData(e.currentTarget);
-    const { error } = await createClient().auth.signInWithPassword({
-      email: String(form.get('email') ?? '').trim(),
-      password: String(form.get('password') ?? ''),
-    });
+    const email = String(form.get('email') ?? '').trim();
+    const password = String(form.get('password') ?? '');
+    const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+    setBusy(true);
+    const supabase = createClient();
+
+    if (submitter?.name === 'magic' || !password) {
+      const { error } = await supabase.auth.signInWithOtp({
+        email,
+        options: { shouldCreateUser: false, emailRedirectTo: callbackUrl(next) },
+      });
+      setBusy(false);
+      if (error) return setError(error.message);
+      return setNotice(`We sent a sign-in link to ${email}. Open it on this device to continue.`);
+    }
+
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
     setBusy(false);
     if (error) return setError(error.message);
-    await afterPassword();
+    await afterFirstFactor();
   }
 
   async function onTotp(e: React.FormEvent<HTMLFormElement>) {
@@ -62,12 +81,15 @@ export function LoginForm({ next }: { next: string }) {
     const { error } = await createClient().auth.signInWithPasskey();
     setBusy(false);
     if (error) return setError(error.message);
-    done();
+    await afterFirstFactor();
   }
+
+  if (notice) return <p role="status" className="max-w-md text-ivory" data-testid="login-notice">{notice}</p>;
 
   if (totpFactor) {
     return (
       <form onSubmit={onTotp} className="grid max-w-md gap-5">
+        <p className="text-ivory-dim">Enter the code from your authenticator app.</p>
         <div className="grid gap-2">
           <Label htmlFor="code">Authenticator code</Label>
           <Input id="code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,7}" required autoFocus />
@@ -89,14 +111,18 @@ export function LoginForm({ next }: { next: string }) {
       <form onSubmit={onPassword} className="grid gap-5">
         <div className="grid gap-2">
           <Label htmlFor="email">Email</Label>
-          <Input id="email" name="email" type="email" autoComplete="username webauthn" required />
+          <Input id="email" name="email" type="email" autoComplete="username webauthn" defaultValue={presetEmail} required />
         </div>
+        <Button type="submit" name="magic" variant="outline" size="lg" disabled={busy}>
+          <Mail aria-hidden="true" /> Email me a sign-in link
+        </Button>
         <div className="grid gap-2">
           <Label htmlFor="password">Password</Label>
-          <Input id="password" name="password" type="password" autoComplete="current-password" required />
+          <Input id="password" name="password" type="password" autoComplete="current-password" />
+          <p className="text-xs text-ivory-faint">Only if you set one. Otherwise use the sign-in link.</p>
         </div>
         {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
-        <Button type="submit" size="lg" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</Button>
+        <Button type="submit" name="password-submit" size="lg" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</Button>
       </form>
     </div>
   );

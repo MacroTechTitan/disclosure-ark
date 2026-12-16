@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { getViewer } from '@/lib/supabase/server';
+import { arkConfig } from '@da/config';
 import { ArkMark } from '@/components/ark-mark';
 
 export async function SiteHeader({ overlay = false }: { overlay?: boolean }) {
@@ -13,9 +14,9 @@ export async function SiteHeader({ overlay = false }: { overlay?: boolean }) {
       }
     >
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-6">
-        <Link href="/" className="flex items-center gap-2.5 text-ivory" aria-label="Disclosure Ark home">
+        <Link href="/" className="flex items-center gap-2.5 text-ivory" aria-label={`${arkConfig.name} home`}>
           <ArkMark className="size-6 text-amber" />
-          <span className="font-display text-lg tracking-tight">Disclosure Ark</span>
+          <span className="font-display text-lg tracking-tight">{arkConfig.name}</span>
         </Link>
         <nav aria-label="Main" className="flex items-center gap-5 text-sm text-ivory-dim">
           <Link className="hidden hover:text-ivory sm:inline" href="/explore">Explore</Link>
