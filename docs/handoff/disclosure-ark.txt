@@ -127,19 +127,21 @@ Caveats to confirm on first real `supabase start`:
 4. STUBS AND OPEN ITEMS
 ======================================================================
  - Didit: the field names were written from public documentation and need
-   confirming against ISILP's Didit workflow before go-live:
+   confirming against the Didit workflow (MTT's account) before go-live:
    - session create: POST /v2/session/ with workflow_id, vendor_data = user uuid, callback.
    - webhook: X-Signature = hex HMAC-SHA256 of the raw body; X-Timestamp.
    - status values Approved / Declined / In Review / Abandoned / Expired.
    - country from decision.id_verification.issuing_state or nationality.
-   Needed env: DIDIT_API_KEY, DIDIT_WORKFLOW_ID, DIDIT_WEBHOOK_SECRET (all ISILP accounts).
+   Needed env: DIDIT_API_KEY, DIDIT_WORKFLOW_ID, DIDIT_WEBHOOK_SECRET (Macro Tech Titan's
+   Didit account, per SPEC v1.2).
  - Policy and guide text is placeholder (status: placeholder / draft) until ISILP supplies it.
  - Counters and featured collections are mocked (labelled "Preview figures").
  - The Bitcoin anchor value on the homepage is mock data (block 976,214).
  - The WebAuthn rp_id and origins in supabase/config.jsonc are localhost only. Set the
    production domain in the hosted project.
- - Cloud accounts (Supabase, Vercel, Didit, R2/B2, etc.) still need to be opened in
-   ISILP's name and billed to ISILP (SPEC §0). No MTT infrastructure or keys are shared.
+ - Cloud accounts (Supabase, Vercel, Didit, R2/B2, etc.) run on Macro Tech Titan's
+   accounts; MTT donates the hosting and ISILP opens no accounts (SPEC v1.2 §0).
+   SPEC v1.0's rule that every account is opened and billed in ISILP's name is superseded.
 
 ======================================================================
 5. NEXT (SPEC §13)
